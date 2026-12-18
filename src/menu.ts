@@ -1,0 +1,80 @@
+import type * as THREE from "three";
+import { GUI } from "three/addons/libs/lil-gui.module.min.js";
+import type { RenderMesh } from "./cloud";
+
+const WIREFRAME_AT_LOAD = false;
+const RENDER_AT_LOAD: Render = "fluff";
+const BLEND_RADIUS_RANGE = { min: 0, max: 1.5, step: 0.01 };
+const NOISE_STRENGTH_RANGE = { min: 0, max: 1, step: 0.01 };
+const NOISE_SCALE_RANGE = { min: 0.1, max: 3, step: 0.01 };
+const EDGE_SOFTNESS_RANGE = { min: 0.01, max: 1, step: 0.01 };
+const DENSITY_RANGE = { min: 0, max: 20, step: 0.1 };
+const VIEW_STEPS_RANGE = { min: 8, max: 128, step: 1 };
+
+type Render = "fluff" | "solid";
+type Range = { min: number; max: number; step: number };
+
+/** A row of radio buttons. lil-gui has no radio control, so this builds one in its row style. */
+function addRadio<T extends string>(gui: GUI, name: string, options: readonly T[], picked: T, onChange: (value: T) => void): void {
+  const row = document.createElement("div");
+  row.className = "controller";
+  const label = document.createElement("div");
+  label.className = "name";
+  label.textContent = name;
+  const widget = document.createElement("div");
+  widget.className = "widget";
+  widget.style.cssText = "flex-direction: column; align-items: flex-start; gap: 2px; padding: 2px 0;";
+  for (const value of options) {
+    const option = document.createElement("label");
+    option.style.cssText = "display: flex; align-items: center; gap: 6px; cursor: pointer; white-space: nowrap;";
+    const input = document.createElement("input");
+    input.type = "radio";
+    input.name = name;
+    input.checked = value === picked;
+    input.style.cssText = "appearance: auto; width: 13px; height: 13px; flex: none; margin: 0;";
+    input.addEventListener("change", () => onChange(value));
+    option.append(input, value);
+    widget.append(option);
+  }
+  row.append(label, widget);
+  gui.$children.append(row);
+}
+
+/** Menu. Wireframe and cloud checkboxes, render radio buttons, then one folder per render. */
+export function createMenu(sphereWireframe: THREE.Group, renders: Record<Render, RenderMesh>): GUI {
+  const gui = new GUI({ title: "Window Seat" });
+  sphereWireframe.visible = WIREFRAME_AT_LOAD;
+  gui.add(sphereWireframe, "visible").name("wireframe");
+
+  // Only the picked render is drawn, and only while "cloud" is ticked.
+  const state = { cloud: true, render: RENDER_AT_LOAD };
+  const show = () => {
+    renders.fluff.visible = state.cloud && state.render === "fluff";
+    renders.solid.visible = state.cloud && state.render === "solid";
+  };
+  show();
+  gui.add(state, "cloud").onChange(show);
+  addRadio(gui, "render", ["fluff", "solid"], state.render, (render) => {
+    state.render = render;
+    show();
+  });
+
+  const slider = (folder: GUI, render: Render, uniform: string, range: Range, name: string) =>
+    folder.add(renders[render].material.uniforms[uniform]!, "value", range.min, range.max, range.step).name(name);
+  const shapeSliders = (folder: GUI, render: Render) => {
+    slider(folder, render, "blendRadius", BLEND_RADIUS_RANGE, "blend radius");
+    slider(folder, render, "noiseStrength", NOISE_STRENGTH_RANGE, "noise strength");
+    slider(folder, render, "noiseScale", NOISE_SCALE_RANGE, "noise scale");
+  };
+
+  const fluff = gui.addFolder("fluff");
+  shapeSliders(fluff, "fluff");
+  slider(fluff, "fluff", "edgeSoftness", EDGE_SOFTNESS_RANGE, "edge softness");
+  slider(fluff, "fluff", "density", DENSITY_RANGE, "density");
+  slider(fluff, "fluff", "viewSteps", VIEW_STEPS_RANGE, "view steps");
+
+  const solid = gui.addFolder("solid");
+  shapeSliders(solid, "solid");
+  solid.add(renders.solid.material.uniforms.shading!, "value").name("surface shading");
+  return gui;
+}
