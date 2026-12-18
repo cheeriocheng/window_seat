@@ -1,0 +1,27 @@
+# deps / build
+node_modules/
+dist/
+.vite/
+
+# env / deploy
+.env
+.env.*
+!.env.example
+.vercel/
+
+# tests
+coverage/
+test-results/
+playwright-report/
+__pycache__/
+.venv/
+.pytest_cache/
+
+# logs / OS / editor
+*.log
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+DESIGN.md
+refs/
