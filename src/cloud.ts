@@ -25,7 +25,11 @@ const shapeShader = /* glsl */ `
   uniform float noiseScale;
   uniform vec3 boxMin;
   uniform vec3 boxMax;
+  // Cloud space: the cloud's own coordinates, where it sits at rest however far it has moved.
+  // Both the point on the box and the camera arrive in cloud space, so the noise travels with the cloud.
   varying vec3 vWorldPosition;
+  varying vec3 vCloudCamera;
+  #define cameraPosition vCloudCamera
 
   // The spheres' SDF plus noise. Noise is shifted to -0.5..0.5, so it pushes the surface out and in.
   float cloudSDF(vec3 p) {
@@ -84,11 +88,17 @@ export function createRenderMesh(
       ...render.uniforms,
     },
     vertexShader: /* glsl */ `
+      uniform vec3 boxMin;
+      uniform vec3 boxMax;
       varying vec3 vWorldPosition;
+      varying vec3 vCloudCamera;
       void main() {
-        vec4 worldPosition = modelMatrix * vec4(position, 1.0);
-        vWorldPosition = worldPosition.xyz;
-        gl_Position = projectionMatrix * viewMatrix * worldPosition;
+        // How far the cloud has moved from rest. Taking it off puts the camera in cloud space.
+        vec3 boxCenter = (boxMin + boxMax) * 0.5;
+        vec3 cloudOffset = modelMatrix[3].xyz - boxCenter;
+        vWorldPosition = position + boxCenter;
+        vCloudCamera = cameraPosition - cloudOffset;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
       }
     `,
     fragmentShader: shapeShader + render.fragmentShader,

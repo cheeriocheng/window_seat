@@ -13,6 +13,10 @@ const SUN_ON = true;
 const SUN_AZIMUTH = 70;
 const SUN_ELEVATION = 15;
 const SUN_COLOR = "#f7ead9";
+const SUN_BRIGHTNESS = 1;
+// Scatter: how strongly droplets deflect sunlight forward. 0 is the same brightness from every angle.
+const SCATTER_ON = true;
+const SCATTER = 0.05;
 
 // Shadow: how sunlight fades on its way through the cloud.
 const SHADOW_ON = true;
@@ -42,6 +46,9 @@ export function createFluff(spheres: THREE.Sphere[], sky: { top: THREE.Color; ho
       sunAzimuth: { value: SUN_AZIMUTH },
       sunElevation: { value: SUN_ELEVATION },
       sunColor: { value: rawColor(SUN_COLOR) },
+      sunBrightness: { value: SUN_BRIGHTNESS },
+      scatterOn: { value: SCATTER_ON },
+      scatter: { value: SCATTER },
       shadowOn: { value: SHADOW_ON },
       shadowColor: { value: rawColor(SHADOW_COLOR) },
       shadowStrength: { value: SHADOW_STRENGTH },
@@ -61,6 +68,9 @@ export function createFluff(spheres: THREE.Sphere[], sky: { top: THREE.Color; ho
       uniform float sunAzimuth;
       uniform float sunElevation;
       uniform vec3 sunColor;
+      uniform float sunBrightness;
+      uniform bool scatterOn;
+      uniform float scatter;
       uniform bool shadowOn;
       uniform vec3 shadowColor;
       uniform float shadowStrength;
@@ -100,12 +110,21 @@ export function createFluff(spheres: THREE.Sphere[], sky: { top: THREE.Color; ho
         return exp(-inTheWay * stepSize * shadowStrength);
       }
 
+      // Phase function (Henyey-Greenstein): how bright scattered sunlight looks from this viewing angle.
+      // facingSun is 1 when looking straight toward the sun, -1 when looking straight away from it.
+      // Scaled so that scatter 0 gives 1 from every angle.
+      float phase(float facingSun) {
+        float g = scatter;
+        return (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * facingSun, 1.5);
+      }
+
       // Color of the cloud at one sample, from the three sources that are switched on.
-      vec3 sampleColor(vec3 p, float sdf, vec3 toSun) {
+      vec3 sampleColor(vec3 p, float sdf, vec3 toSun, vec3 viewDirection) {
         vec3 result = color;
         float lit = 0.0;
         if (sunOn) {
-          result = sunColor;
+          result = sunColor * sunBrightness;
+          if (scatterOn) result *= phase(dot(viewDirection, toSun));
           lit = 1.0;
         }
         if (shadowOn) {
@@ -142,7 +161,7 @@ export function createFluff(spheres: THREE.Sphere[], sky: { top: THREE.Color; ho
           if (here <= 0.0) continue;
           // This sample hides a share of what is behind it, and adds that share of its own color.
           float kept = exp(-here * stepSize);
-          sum += transmittance * (1.0 - kept) * sampleColor(p, sdf, toSun);
+          sum += transmittance * (1.0 - kept) * sampleColor(p, sdf, toSun, direction);
           transmittance *= kept;
         }
         gl_FragColor = vec4(sum, 1.0 - transmittance);

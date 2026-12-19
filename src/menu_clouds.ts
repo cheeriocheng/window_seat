@@ -4,7 +4,7 @@ import type { RenderMesh } from "./cloud";
 
 const WIREFRAME_AT_LOAD = false;
 const RENDER_AT_LOAD: Render = "fluff";
-const BLEND_RADIUS_RANGE = { min: 0, max: 1.5, step: 0.01 };
+const BLEND_RADIUS_RANGE = { min: 0, max: 0.8, step: 0.01 };
 const NOISE_STRENGTH_RANGE = { min: 0, max: 1, step: 0.01 };
 const NOISE_SCALE_RANGE = { min: 0.1, max: 3, step: 0.01 };
 const EDGE_SOFTNESS_RANGE = { min: 0.01, max: 1, step: 0.01 };
@@ -12,6 +12,8 @@ const DENSITY_RANGE = { min: 0, max: 20, step: 0.1 };
 const VIEW_STEPS_RANGE = { min: 8, max: 128, step: 1 };
 const SUN_AZIMUTH_RANGE = { min: -180, max: 180, step: 1 };
 const SUN_ELEVATION_RANGE = { min: -10, max: 90, step: 1 };
+const SUN_BRIGHTNESS_RANGE = { min: 0, max: 3, step: 0.01 };
+const SCATTER_RANGE = { min: 0, max: 0.9, step: 0.01 };
 const SHADOW_STRENGTH_RANGE = { min: 0, max: 4, step: 0.01 };
 const LIGHT_STEPS_RANGE = { min: 1, max: 12, step: 1 };
 const ENVIRONMENT_RANGE = { min: 0, max: 1, step: 0.01 };
@@ -45,9 +47,9 @@ function addRadio<T extends string>(gui: GUI, name: string, options: readonly T[
   gui.$children.append(row);
 }
 
-/** Menu. Wireframe and cloud checkboxes, render radio buttons, then one folder per render. */
-export function createMenu(sphereWireframe: THREE.Group, renders: Record<Render, RenderMesh>): GUI {
-  const gui = new GUI({ title: "Window Seat" });
+/** Clouds menu. Wireframe and cloud checkboxes, render radio buttons, then one folder per render. */
+export function createCloudsMenu(sphereWireframe: THREE.Group, renders: Record<Render, RenderMesh>): GUI {
+  const gui = new GUI({ title: "Clouds" });
   sphereWireframe.visible = WIREFRAME_AT_LOAD;
   gui.add(sphereWireframe, "visible").name("wireframe");
 
@@ -85,6 +87,9 @@ export function createMenu(sphereWireframe: THREE.Group, renders: Record<Render,
   slider(sun, "fluff", "sunAzimuth", SUN_AZIMUTH_RANGE, "sun azimuth");
   slider(sun, "fluff", "sunElevation", SUN_ELEVATION_RANGE, "sun elevation");
   sun.addColor(fluffUniforms.sunColor!, "value").name("sun color");
+  slider(sun, "fluff", "sunBrightness", SUN_BRIGHTNESS_RANGE, "sun brightness");
+  sun.add(fluffUniforms.scatterOn!, "value").name("scatter on");
+  slider(sun, "fluff", "scatter", SCATTER_RANGE, "scatter");
 
   const shadow = fluff.addFolder("shadow");
   shadow.add(fluffUniforms.shadowOn!, "value").name("on");
