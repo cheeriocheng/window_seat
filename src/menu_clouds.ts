@@ -1,5 +1,5 @@
 import type * as THREE from "three";
-import { GUI } from "three/addons/libs/lil-gui.module.min.js";
+import type { GUI } from "three/addons/libs/lil-gui.module.min.js";
 import type { RenderMesh } from "./cloud";
 
 const WIREFRAME_AT_LOAD = false;
@@ -47,9 +47,9 @@ function addRadio<T extends string>(gui: GUI, name: string, options: readonly T[
   gui.$children.append(row);
 }
 
-/** Clouds menu. Wireframe and cloud checkboxes, render radio buttons, then one folder per render. */
-export function createCloudsMenu(sphereWireframe: THREE.Group, renders: Record<Render, RenderMesh>): GUI {
-  const gui = new GUI({ title: "Clouds" });
+/** The clouds folder of the menu. Wireframe and cloud checkboxes, render radio buttons, then one folder per render. */
+export function createCloudsMenu(menu: GUI, sphereWireframe: THREE.Group, renders: Record<Render, RenderMesh>): GUI {
+  const gui = menu.addFolder("clouds");
   sphereWireframe.visible = WIREFRAME_AT_LOAD;
   gui.add(sphereWireframe, "visible").name("wireframe");
 
@@ -104,5 +104,7 @@ export function createCloudsMenu(sphereWireframe: THREE.Group, renders: Record<R
   const solid = gui.addFolder("solid");
   shapeSliders(solid, "solid");
   solid.add(renders.solid.material.uniforms.shading!, "value").name("surface shading");
+  fluff.close();
+  solid.close();
   return gui;
 }

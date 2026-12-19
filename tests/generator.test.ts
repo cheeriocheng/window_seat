@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  createRandom, generateSpheres, generateCloud, isConnected, extentX, vary,
-  BASE_COUNT, TOP_COUNT, DEPTH_COUNT, CLOUD_WIDTH, RADIUS, BASE_Y, HEIGHT, DISTANCE, VARIATION, type Setting,
+  createRandom, generateSpheres, generateCloud, isConnected, extentX, vary, edgeSoftnessAt, REFERENCE_DISTANCE,
+  BASE_COUNT, TOP_COUNT, DEPTH_COUNT, CLOUD_WIDTH, RADIUS, BASE_Y, HEIGHT, DISTANCE, SLOT_NUDGE, VARIATION, type Setting,
 } from "../src/generator.ts";
 import { MAX_SPHERES } from "../src/sdf.ts";
 import * as THREE from "three";
@@ -55,6 +55,7 @@ test("generator: one seed can feed 5000 clouds in a row", () => {
     const cloud = generateCloud(random);
     assert.ok(cloud.y >= HEIGHT.min && cloud.y <= HEIGHT.max);
     assert.ok(cloud.z >= DISTANCE.min && cloud.z <= DISTANCE.max);
+    assert.ok(cloud.nudge >= SLOT_NUDGE.min && cloud.nudge <= SLOT_NUDGE.max);
     for (const setting of Object.keys(VARIATION) as Setting[]) {
       const v = cloud.variation[setting];
       assert.ok(v >= VARIATION[setting].min && v <= VARIATION[setting].max, `${setting} ${v}`);
@@ -79,4 +80,14 @@ test("vary: blend radius is added, the rest are within 10% of the slider value",
     assert.ok(value >= 3.6 - 1e-9 && value <= 4.4 + 1e-9, `${setting} ${value}`);
     assert.equal(vary(setting, 0, variation), 0);
   }
+});
+
+test("edgeSoftnessAt: the slider value at cloud 1's distance, half at half the distance", () => {
+  assert.equal(edgeSoftnessAt(0.3, REFERENCE_DISTANCE), 0.3);
+  assert.equal(edgeSoftnessAt(0.3, REFERENCE_DISTANCE / 2), 0.15);
+  assert.ok(Math.abs(edgeSoftnessAt(0.3, REFERENCE_DISTANCE * 1.4) - 0.42) < 1e-9);
+});
+
+test("nudge: stays within 1.5 units of the slot", () => {
+  assert.deepEqual(SLOT_NUDGE, { min: -1.5, max: 1.5 });
 });

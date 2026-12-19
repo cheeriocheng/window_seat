@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { createNoiseTexture } from "./noise";
 import { MAX_SPHERES, sdfShader } from "./sdf";
 
-const BOX_PADDING = 1.0;
+const BOX_PADDING = 0.6;
 
 /** The three values that shape the cloud. Each render owns its own set. */
 export interface Shape {

@@ -5,14 +5,15 @@ import { spheres, createSphereWireframe } from "./spheres";
 import { createFluff } from "./render_fluff";
 import { createSolid } from "./render_solid";
 import { createSun } from "./render_sun";
-import { createCloudsMenu } from "./menu_clouds";
-import { createPlaneMenu } from "./menu_plane";
+import { createMenu } from "./menu";
 import { createScroll, slotOffset, cloudX, didWrap } from "./scroll";
-import { SEED, GENERATED_CLOUDS, createRandom, generateCloud, vary, type GeneratedCloud, type Setting, type Variation } from "./generator";
+import { SEED, GENERATED_CLOUDS, createRandom, generateCloud, vary, edgeSoftnessAt, type GeneratedCloud, type Setting, type Variation } from "./generator";
 import type { RenderMesh } from "./cloud";
+import { createView, smoothFps } from "./view";
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(window.devicePixelRatio);
+const view = createView();
+renderer.setPixelRatio(view.resolution);
 renderer.setSize(window.innerWidth, window.innerHeight);
 document.body.appendChild(renderer.domElement);
 
@@ -44,13 +45,15 @@ cloud.add(sphereWireframe, fluff, solid);
 scene.add(cloud);
 const scroll = createScroll();
 
-// Generated clouds. Each has its own spheres, wireframe and renders, and its own slot along the wrap span.
+// Generated clouds. Each has its own spheres, wireframe and renders, its own slot along the wrap span, and a nudge off that slot.
 interface GeneratedSkyCloud {
   group: THREE.Group;
   wireframe: THREE.Group;
   fluff: RenderMesh;
   solid: RenderMesh;
   slot: number;
+  slotX: number;
+  nudge: number;
   variation: Variation;
 }
 const random = createRandom(SEED);
@@ -69,7 +72,7 @@ function buildParts(made: GeneratedCloud) {
   const solidPart = createSolid(made.spheres);
   followCloud1(fluffPart, fluff, made.variation);
   followCloud1(solidPart, solid, made.variation);
-  return { wireframe: createSphereWireframe(made.spheres), fluff: fluffPart, solid: solidPart, variation: made.variation };
+  return { wireframe: createSphereWireframe(made.spheres), fluff: fluffPart, solid: solidPart, variation: made.variation, nudge: made.nudge };
 }
 
 /** Puts freshly built parts into the cloud's group, at the generated height and distance. */
@@ -94,9 +97,10 @@ function reshape(target: GeneratedSkyCloud): void {
 const generated: GeneratedSkyCloud[] = [];
 for (let i = 1; i <= GENERATED_CLOUDS; i++) {
   const made = generateCloud(random);
-  const target: GeneratedSkyCloud = { group: new THREE.Group(), slot: slotOffset(i, GENERATED_CLOUDS + 1), ...buildParts(made) };
+  const slot = slotOffset(i, GENERATED_CLOUDS + 1);
+  const target: GeneratedSkyCloud = { group: new THREE.Group(), slot, slotX: cloudX(scroll.x, slot), ...buildParts(made) };
   place(target, made);
-  target.group.position.x = cloudX(scroll.x, target.slot);
+  target.group.position.x = target.slotX + target.nudge;
   scene.add(target.group);
   generated.push(target);
 }
@@ -104,11 +108,14 @@ for (let i = 1; i <= GENERATED_CLOUDS; i++) {
 /** Per frame: a generated cloud shows the same render as cloud 1, at the slider values plus its own variation. */
 function matchCloud1(target: GeneratedSkyCloud): void {
   target.wireframe.visible = sphereWireframe.visible;
+  const distance = target.group.position.distanceTo(camera.position);
   for (const [mesh, cloud1] of [[target.fluff, fluff], [target.solid, solid]] as const) {
     mesh.visible = cloud1.visible;
     for (const setting of Object.keys(target.variation) as Setting[]) {
       const uniform = mesh.material.uniforms[setting];
-      if (uniform) uniform.value = vary(setting, cloud1.material.uniforms[setting]!.value, target.variation);
+      if (!uniform) continue;
+      const value = vary(setting, cloud1.material.uniforms[setting]!.value, target.variation);
+      uniform.value = setting === "edgeSoftness" ? edgeSoftnessAt(value, distance) : value;
     }
   }
 }
@@ -123,8 +130,7 @@ function sortDrawOrder(): void {
   });
 }
 
-createCloudsMenu(sphereWireframe, { fluff, solid });
-createPlaneMenu(scroll);
+createMenu({ scroll, view, onResolution: (resolution) => renderer.setPixelRatio(resolution), sphereWireframe, renders: { fluff, solid } });
 
 window.addEventListener("resize", () => {
   camera.aspect = window.innerWidth / window.innerHeight;
@@ -136,12 +142,14 @@ let lastTime: number | undefined;
 renderer.setAnimationLoop((time) => {
   const seconds = lastTime === undefined ? 0 : (time - lastTime) / 1000;
   lastTime = time;
+  view.fps = smoothFps(view.fps, seconds);
   scroll.update(seconds);
   cloud.position.x = cloudX(scroll.x, 0);
   for (const target of generated) {
-    const x = cloudX(scroll.x, target.slot);
-    if (didWrap(target.group.position.x, x)) reshape(target);
-    target.group.position.x = x;
+    const slotX = cloudX(scroll.x, target.slot);
+    if (didWrap(target.slotX, slotX)) reshape(target);
+    target.slotX = slotX;
+    target.group.position.x = slotX + target.nudge;
     matchCloud1(target);
   }
   sortDrawOrder();

@@ -3,7 +3,7 @@ import * as THREE from "three";
 /** The cloud generator: a recipe turns random numbers into a cloud. Same seed, same sequence of clouds. */
 
 export const SEED = 1;
-export const GENERATED_CLOUDS = 3;
+export const GENERATED_CLOUDS = 7;
 
 type Range = { min: number; max: number };
 
@@ -32,6 +32,7 @@ const DEPTH_JITTER: Range = { min: -0.2, max: 0.2 };
 // Where a generated cloud sits in the sky.
 export const HEIGHT: Range = { min: -2, max: 2 }; // y
 export const DISTANCE: Range = { min: -4, max: 5 }; // z; the camera is at z 10, so +5 is nearest
+export const SLOT_NUDGE: Range = { min: -1.5, max: 1.5 }; // x, off the cloud's even slot, so clouds do not march in a row
 
 // How far a generated cloud's settings stray from the menu sliders.
 // Blend radius is added to the slider value. The rest multiply it.
@@ -52,6 +53,8 @@ export interface GeneratedCloud {
   y: number;
   z: number;
   variation: Variation;
+  /** How far the cloud sits from its even slot along x. */
+  nudge: number;
 }
 
 const MAX_TRIES = 200;
@@ -171,10 +174,19 @@ export function generateCloud(random: Random): GeneratedCloud {
   const z = between(random, DISTANCE);
   const variation = {} as Variation;
   for (const setting of Object.keys(VARIATION) as Setting[]) variation[setting] = between(random, VARIATION[setting]);
-  return { spheres, y, z, variation };
+  const nudge = between(random, SLOT_NUDGE);
+  return { spheres, y, z, variation, nudge };
 }
 
 /** A generated cloud's value for one setting, from the slider value and the cloud's own variation. */
 export function vary(setting: Setting, sliderValue: number, variation: Variation): number {
   return setting === "blendRadius" ? sliderValue + variation[setting] : sliderValue * variation[setting];
+}
+
+// Sharp near clouds. Cloud 1 rests this far from the camera, and the edge softness slider is tuned there.
+export const REFERENCE_DISTANCE = 10;
+
+/** Edge softness for a cloud at some distance from the camera. Closer means a thinner soft edge, so it looks the same width on screen. */
+export function edgeSoftnessAt(edgeSoftness: number, distance: number): number {
+  return (edgeSoftness * distance) / REFERENCE_DISTANCE;
 }

@@ -86,3 +86,18 @@ test("didWrap: false while still or moving left", () => {
   assert.ok(!didWrap(3, 2.9));
   assert.ok(didWrap(-15.99, 15.99));
 });
+
+test("slots: 8 clouds are 4 units apart and each wraps once per lap", () => {
+  const slots = Array.from({ length: 8 }, (_, i) => slotOffset(i, 8));
+  near(slots[1]! - slots[0]!, 4);
+  const wraps = slots.map(() => 0);
+  let scrollX = 0;
+  let before = slots.map((slot) => cloudX(scrollX, slot));
+  for (let i = 0; i < 6400; i++) {
+    scrollX = advance(scrollX, 0.5, 0.01);
+    const after = slots.map((slot) => cloudX(scrollX, slot));
+    after.forEach((x, c) => { if (didWrap(before[c]!, x)) wraps[c]!++; });
+    before = after;
+  }
+  assert.deepEqual(wraps, slots.map(() => 1));
+});

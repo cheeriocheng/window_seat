@@ -27,8 +27,6 @@ BEZEL_STOPS = [                      # (position 0 = wall edge .. 1 = opening ed
     (0.45, (0.87, 0.875, 0.885)),    # bezel face
     (1.00, (0.60, 0.62, 0.65)),      # bezel at the opening edge
 ]
-CUT_LINE = (0.15, 0.15, 0.15)        # cut line color
-CUT_LINE_W = 0.2                     # cut line width
 # ---------------------------------------------------------------------------
 
 CX, CY = PAGE_W / 2, PAGE_H / 2
@@ -136,11 +134,9 @@ def draw(path: str) -> None:
     c = canvas.Canvas(path, pagesize=(PAGE_W * mm, PAGE_H * mm))
     c.setTitle("Window Seat frame - print at 100%")
 
-    # cabin wall: outer oval, with cut line
+    # cabin wall: outer oval, cut along its edge
     c.setFillColorRGB(*WALL)
-    c.setStrokeColorRGB(*CUT_LINE)
-    c.setLineWidth(CUT_LINE_W * mm)
-    c.drawPath(_path(c, outer_points()), stroke=1, fill=1)
+    c.drawPath(_path(c, outer_points()), stroke=0, fill=1)
 
     # bezel: concentric ovals from the wall edge in to the opening
     for i in range(BEZEL_STEPS):
@@ -148,11 +144,9 @@ def draw(path: str) -> None:
         c.setFillColorRGB(*bezel_color(t))
         c.drawPath(_path(c, oval(BEZEL * (1 - t))), stroke=0, fill=1)
 
-    # cutout (white, gets cut out) with cut line
+    # cutout (white, gets cut out), cut along its edge
     c.setFillColorRGB(1, 1, 1)
-    c.setStrokeColorRGB(*CUT_LINE)
-    c.setLineWidth(CUT_LINE_W * mm)
-    c.drawPath(_path(c, cutout_points()), stroke=1, fill=1)
+    c.drawPath(_path(c, cutout_points()), stroke=0, fill=1)
 
     c.showPage()
     c.save()
