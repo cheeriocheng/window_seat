@@ -19,13 +19,15 @@ const controls = new OrbitControls(camera, renderer.domElement);
 controls.target.set(0, 0, 0);
 controls.update();
 
-scene.add(createSky());
+const sky = createSky();
+scene.add(sky);
+const skyColors = (sky.material as THREE.ShaderMaterial).uniforms;
 
 const sphereWireframe = createSphereWireframe(spheres);
 sphereWireframe.renderOrder = 2;
 scene.add(sphereWireframe);
 
-const fluff = createFluff(spheres);
+const fluff = createFluff(spheres, { top: skyColors.zenith!.value, horizon: skyColors.horizon!.value });
 const solid = createSolid(spheres);
 scene.add(fluff, solid);
 

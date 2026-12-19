@@ -10,6 +10,11 @@ const NOISE_SCALE_RANGE = { min: 0.1, max: 3, step: 0.01 };
 const EDGE_SOFTNESS_RANGE = { min: 0.01, max: 1, step: 0.01 };
 const DENSITY_RANGE = { min: 0, max: 20, step: 0.1 };
 const VIEW_STEPS_RANGE = { min: 8, max: 128, step: 1 };
+const SUN_AZIMUTH_RANGE = { min: -180, max: 180, step: 1 };
+const SUN_ELEVATION_RANGE = { min: -10, max: 90, step: 1 };
+const SHADOW_STRENGTH_RANGE = { min: 0, max: 4, step: 0.01 };
+const LIGHT_STEPS_RANGE = { min: 1, max: 12, step: 1 };
+const ENVIRONMENT_RANGE = { min: 0, max: 1, step: 0.01 };
 
 type Render = "fluff" | "solid";
 type Range = { min: number; max: number; step: number };
@@ -72,6 +77,24 @@ export function createMenu(sphereWireframe: THREE.Group, renders: Record<Render,
   slider(fluff, "fluff", "edgeSoftness", EDGE_SOFTNESS_RANGE, "edge softness");
   slider(fluff, "fluff", "density", DENSITY_RANGE, "density");
   slider(fluff, "fluff", "viewSteps", VIEW_STEPS_RANGE, "view steps");
+
+  // Three sources of color on the fluff render, each with its own on/off.
+  const fluffUniforms = renders.fluff.material.uniforms;
+  const sun = fluff.addFolder("sun");
+  sun.add(fluffUniforms.sunOn!, "value").name("on");
+  slider(sun, "fluff", "sunAzimuth", SUN_AZIMUTH_RANGE, "sun azimuth");
+  slider(sun, "fluff", "sunElevation", SUN_ELEVATION_RANGE, "sun elevation");
+  sun.addColor(fluffUniforms.sunColor!, "value").name("sun color");
+
+  const shadow = fluff.addFolder("shadow");
+  shadow.add(fluffUniforms.shadowOn!, "value").name("on");
+  shadow.addColor(fluffUniforms.shadowColor!, "value").name("shadow color");
+  slider(shadow, "fluff", "shadowStrength", SHADOW_STRENGTH_RANGE, "shadow strength");
+  slider(shadow, "fluff", "lightSteps", LIGHT_STEPS_RANGE, "light steps");
+
+  const environment = fluff.addFolder("environment");
+  environment.add(fluffUniforms.environmentOn!, "value").name("on");
+  slider(environment, "fluff", "environment", ENVIRONMENT_RANGE, "amount");
 
   const solid = gui.addFolder("solid");
   shapeSliders(solid, "solid");
